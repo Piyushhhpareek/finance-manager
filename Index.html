@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinFlow — Personal Finance Manager</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+        .fade-in { animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- ==================== TOAST CONTAINER ==================== -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+    <!-- ==================== AUTHENTICATION SCREEN ==================== -->
+    <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-indigo-50/50 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/30">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+            <div class="p-6 pb-4 text-center">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-brand-600 text-white shadow-lg shadow-brand-500/30 mb-3">
+                    <i data-lucide="wallet" class="w-6 h-6"></i>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight">FinFlow</h1>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Personal Finance Manager &amp; Google Sheets Sync</p>
+            </div>
+
+            <!-- Auth Tabs -->
+            <div class="flex border-b border-slate-200 dark:border-slate-800 px-6">
+                <button type="button" id="tab-login-btn" onclick="switchAuthTab('login')" class="flex-1 pb-3 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 transition-colors">
+                    Login
+                </button>
+                <button type="button" id="tab-register-btn" onclick="switchAuthTab('register')" class="flex-1 pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors">
+                    Create Account
+                </button>
+            </div>
+
+            <!-- Inline Auth Error Banner -->
+            <div id="auth-error" class="hidden mx-6 mt-4 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium"></div>
+
+            <!-- Login Form -->
+            <form id="login-form" onsubmit="handleLogin(event)" class="p-6 space-y-4">
+                <div>
+                    <label for="login-contact" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Contact Number (10 digits)</label>
+                    <div class="relative">
+                        <i data-lucide="phone" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="tel" id="login-contact" inputmode="numeric" maxlength="10" required placeholder="e.g. 9876543210"
+                            class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                    </div>
+                </div>
+                <div>
+                    <label for="login-password" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Password</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="password" id="login-password" required placeholder="••••••••"
+                            class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-brand-500/20 transition flex items-center justify-center gap-2">
+                    <span>Sign In</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+
+                <div class="relative py-1">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200 dark:border-slate-800"></div></div>
+                    <div class="relative flex justify-center text-xs"><span class="px-2 bg-white dark:bg-slate-900 text-slate-400">or try instantly</span></div>
+                </div>
+
+                <button type="button" onclick="quickDemoLogin()" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+                    <span>Quick Demo Login</span>
+                </button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" onsubmit="handleRegister(event)" class="p-6 space-y-4 hidden">
+                <div>
+                    <label for="reg-name" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Full Name</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="reg-name" required placeholder="Your Name"
+                            class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                    </div>
+                </div>
+                <div>
+                    <label for="reg-contact" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Contact Number (10 digits)</label>
+                    <div class="relative">
+                        <i data-lucide="phone" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="tel" id="reg-contact" inputmode="numeric" maxlength="10" required placeholder="e.g. 9876543210"
+                            class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                    </div>
+                </div>
+                <div>
+                    <label for="reg-password" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Password (min 4 chars)</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="password" id="reg-password" minlength="4" required placeholder="Create password"
+                            class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-brand-500/20 transition flex items-center justify-center gap-2">
+                    <span>Create Account</span>
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP SHELL ==================== -->
+    <div id="app-shell" class="hidden flex-1 flex flex-col min-h-screen">
+        <!-- Sticky Top Bar -->
+        <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+                <button type="button" onclick="navigate('overview')" class="flex items-center gap-2.5 text-left group">
+                    <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-500/20 group-hover:scale-105 transition">
+                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-lg tracking-tight block leading-none">FinFlow</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Personal Finance</span>
+                    </div>
+                </button>
+
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                        <div id="user-avatar" class="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center text-xs font-bold">U</div>
+                        <span id="user-name-display" class="text-xs font-semibold">User</span>
+                    </div>
+                    <button type="button" onclick="toggleTheme()" title="Toggle dark/light mode" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+                        <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
+                    </button>
+                    <button type="button" onclick="logout()" class="px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Logout</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <!-- ==================== TOP TILE NAVIGATION GRID ==================== -->
+            <section aria-label="Dashboard Navigation Tiles">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    <button type="button" onclick="navigate('overview')" data-tile="overview" class="tile-btn text-left p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><i data-lucide="layout-grid" class="w-5 h-5"></i></div>
+                            <span class="tile-dot w-2 h-2 rounded-full"></span>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-sm leading-tight">Overview</p>
+                            <p class="tile-sub text-[11px] mt-0.5 truncate" id="tile-sub-overview">₹0.00</p>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="navigate('accounts')" data-tile="accounts" class="tile-btn text-left p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><i data-lucide="landmark" class="w-5 h-5"></i></div>
+                            <span class="tile-dot w-2 h-2 rounded-full"></span>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-sm leading-tight">Accounts</p>
+                            <p class="tile-sub text-[11px] mt-0.5 truncate" id="tile-sub-accounts">0 Wallets</p>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="navigate('transactions')" data-tile="transactions" class="tile-btn text-left p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><i data-lucide="arrow-left-right" class="w-5 h-5"></i></div>
+                            <span class="tile-dot w-2 h-2 rounded-full"></span>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-sm leading-tight">Expense &amp; Receive</p>
+                            <p class="tile-sub text-[11px] mt-0.5 truncate" id="tile-sub-transactions">0 Entries</p>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="navigate('borrowed-lent')" data-tile="borrowed-lent" class="tile-btn text-left p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><i data-lucide="handshake" class="w-5 h-5"></i></div>
+                            <span class="tile-dot w-2 h-2 rounded-full"></span>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-sm leading-tight">Borrowed &amp; Lent</p>
+                            <p class="tile-sub text-[11px] mt-0.5 truncate" id="tile-sub-bl">Net ₹0.00</p>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="navigate('emi-bills')" data-tile="emi-bills" class="tile-btn text-left p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><i data-lucide="calendar-clock" class="w-5 h-5"></i></div>
+                            <span class="tile-dot w-2 h-2 rounded-full"></span>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-sm leading-tight">EMI &amp; Bills</p>
+                            <p class="tile-sub text-[11px] mt-0.5 truncate" id="tile-sub-emibills">0 Due</p>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="navigate('settings')" data-tile="settings" class="tile-btn text-left p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="tile-icon w-10 h-10 rounded-xl flex items-center justify-center"><i data-lucide="sheet" class="w-5 h-5"></i></div>
+                            <span class="tile-dot w-2 h-2 rounded-full"></span>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-sm leading-tight">Sheet Sync</p>
+                            <p class="tile-sub text-[11px] mt-0.5 truncate" id="tile-sub-sync">Local Ready</p>
+                        </div>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ==================== 1. OVERVIEW VIEW ==================== -->
+            <section id="view-overview" class="view-section fade-in space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Overview</h2>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Your net balance, pending dues, and latest activity.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="navigate('transactions'); setTxFormType('expense');" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="minus-circle" class="w-4 h-4"></i> Expense
+                        </button>
+                        <button type="button" onclick="navigate('transactions'); setTxFormType('receive');" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i> Receive
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Balance</span>
+                            <div class="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-total-balance" class="text-2xl font-bold tracking-tight">₹0.00</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Across <span id="kpi-account-count">0</span> accounts</p>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Received</span>
+                            <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-total-received" class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">₹0.00</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"><span id="kpi-receive-count">0</span> inflows recorded</p>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Expense</span>
+                            <div class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center"><i data-lucide="trending-down" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-total-expense" class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">₹0.00</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"><span id="kpi-expense-count">0</span> outflows recorded</p>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Net Borrowed / Lent</span>
+                            <div class="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center"><i data-lucide="handshake" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-net-bl" class="text-2xl font-bold tracking-tight">₹0.00</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">+ Receivable / − Payable</p>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Active EMIs</span>
+                            <div class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center"><i data-lucide="calendar-clock" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-pending-emis" class="text-2xl font-bold tracking-tight">₹0.00</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"><span id="kpi-emi-count">0</span> active monthly plans</p>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Upcoming Bills</span>
+                            <div class="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center"><i data-lucide="receipt" class="w-4 h-4"></i></div>
+                        </div>
+                        <p id="kpi-upcoming-bills" class="text-2xl font-bold tracking-tight">₹0.00</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"><span id="kpi-bill-count">0</span> pending bills</p>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <h3 class="font-semibold text-base">Recent Transactions</h3>
+                        <button type="button" onclick="navigate('transactions')" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">View All →</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50">
+                                <tr>
+                                    <th class="px-5 py-3 font-medium">Description</th>
+                                    <th class="px-5 py-3 font-medium">Account</th>
+                                    <th class="px-5 py-3 font-medium">Date</th>
+                                    <th class="px-5 py-3 font-medium text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dash-recent-tx" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 2. ACCOUNTS VIEW ==================== -->
+            <section id="view-accounts" class="view-section hidden fade-in space-y-6">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Accounts &amp; Wallets</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Manage Cash, Banks, UPI wallets, and Credit Cards. All dropdowns sync automatically.</p>
+                </div>
+
+                <form onsubmit="handleAddAccount(event)" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <h3 class="font-semibold text-sm mb-4 flex items-center gap-2"><i data-lucide="plus-circle" class="w-4 h-4 text-brand-600"></i> Add New Account</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                        <div>
+                            <label for="acc-name" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Account Name</label>
+                            <input type="text" id="acc-name" required placeholder="e.g. SBI Savings" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label for="acc-type" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Account Type</label>
+                            <select id="acc-type" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="Cash">Cash</option>
+                                <option value="Bank">Bank</option>
+                                <option value="UPI">UPI</option>
+                                <option value="Credit Card">Credit Card</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="acc-balance" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Initial Balance (₹)</label>
+                            <input type="number" step="0.01" id="acc-balance" required placeholder="0.00" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <button type="submit" class="w-full py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
+                            Add Account
+                        </button>
+                    </div>
+                </form>
+
+                <div id="accounts-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+            </section>
+
+            <!-- ==================== 3. EXPENSE & RECEIVE VIEW ==================== -->
+            <section id="view-transactions" class="view-section hidden fade-in space-y-6">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Expense &amp; Receive</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Expense deducts from the selected account; Receive adds to it immediately.</p>
+                </div>
+
+                <form onsubmit="handleAddTransaction(event)" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                        <button type="button" id="tx-mode-expense" onclick="setTxFormType('expense')" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white transition">Expense (Deduct)</button>
+                        <button type="button" id="tx-mode-receive" onclick="setTxFormType('receive')" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">Receive (Add)</button>
+                        <input type="hidden" id="tx-type" value="expense">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                        <div class="lg:col-span-2">
+                            <label id="tx-desc-label" for="tx-desc" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Title / Where Spent</label>
+                            <input type="text" id="tx-desc" required placeholder="e.g. Grocery, Fuel, Freelance" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label for="tx-amount" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Amount (₹)</label>
+                            <input type="number" step="0.01" min="0.01" id="tx-amount" required placeholder="0.00" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label for="tx-account" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Account</label>
+                            <select id="tx-account" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+                        </div>
+                        <div>
+                            <label for="tx-date" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Date</label>
+                            <input type="date" id="tx-date" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                        <div class="sm:col-span-3">
+                            <label for="tx-remarks" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Remarks (Optional)</label>
+                            <input type="text" id="tx-remarks" placeholder="Add notes, invoice #, or UPI reference..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <button type="submit" id="tx-submit-btn" class="w-full py-2 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition">
+                            Save Expense
+                        </button>
+                    </div>
+                </form>
+
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3">
+                        <div class="relative flex-1 min-w-[200px]">
+                            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="tx-search" oninput="renderTransactions()" placeholder="Search title or remarks..." class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <select id="tx-filter-type" onchange="renderTransactions()" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                            <option value="all">All Types</option>
+                            <option value="expense">Expense Only</option>
+                            <option value="receive">Receive Only</option>
+                        </select>
+                        <select id="tx-filter-account" onchange="renderTransactions()" class="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                            <option value="all">All Accounts</option>
+                        </select>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50">
+                                <tr>
+                                    <th class="px-5 py-3.5 font-medium">Type</th>
+                                    <th class="px-5 py-3.5 font-medium">Title / Where</th>
+                                    <th class="px-5 py-3.5 font-medium">Account</th>
+                                    <th class="px-5 py-3.5 font-medium">Remarks</th>
+                                    <th class="px-5 py-3.5 font-medium">Date</th>
+                                    <th class="px-5 py-3.5 font-medium text-right">Amount</th>
+                                    <th class="px-5 py-3.5 font-medium text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tx-table-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 4. BORROWED & LENT VIEW ==================== -->
+            <section id="view-borrowed-lent" class="view-section hidden fade-in space-y-6">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Borrowed &amp; Lent</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Uncheck "Sync with Account Balance" or leave Account blank for past records so current balances stay untouched.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Total Lent (Receivable)</p>
+                            <p id="bl-total-lent" class="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">₹0.00</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 flex items-center justify-center"><i data-lucide="arrow-up-right" class="w-5 h-5"></i></div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Total Borrowed (Payable)</p>
+                            <p id="bl-total-borrowed" class="text-xl font-bold text-rose-600 dark:text-rose-400 mt-1">₹0.00</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 flex items-center justify-center"><i data-lucide="arrow-down-left" class="w-5 h-5"></i></div>
+                    </div>
+                </div>
+
+                <form onsubmit="handleAddBL(event)" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                        <button type="button" id="bl-mode-lent" onclick="setBLFormType('lent')" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white transition">Lent (I Gave)</button>
+                        <button type="button" id="bl-mode-borrowed" onclick="setBLFormType('borrowed')" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">Borrowed (I Took)</button>
+                        <input type="hidden" id="bl-type" value="lent">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div>
+                            <label for="bl-person" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Person Name</label>
+                            <input type="text" id="bl-person" required placeholder="e.g. Rahul Sharma" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label for="bl-amount" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Amount (₹)</label>
+                            <input type="number" step="0.01" min="0.01" id="bl-amount" required placeholder="0.00" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label for="bl-date" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Date</label>
+                            <input type="date" id="bl-date" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label for="bl-account" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Account (Optional)</label>
+                            <select id="bl-account" onchange="handleBLAccountChange()" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-4 gap-3 items-center">
+                        <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                            <input type="checkbox" id="bl-sync" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500">
+                            <span class="text-xs font-medium">Sync with Account Balance</span>
+                        </label>
+                        <div class="lg:col-span-2">
+                            <input type="text" id="bl-remarks" placeholder="Remarks (optional — e.g. old loan, returned next month)" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <button type="submit" id="bl-submit-btn" class="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                            Save Lent Entry
+                        </button>
+                    </div>
+                </form>
+
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+                        <button type="button" onclick="setBLFilter('all')" id="bl-filter-all" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand-600 text-white">All</button>
+                        <button type="button" onclick="setBLFilter('lent')" id="bl-filter-lent" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Lent</button>
+                        <button type="button" onclick="setBLFilter('borrowed')" id="bl-filter-borrowed" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Borrowed</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50">
+                                <tr>
+                                    <th class="px-5 py-3.5 font-medium">Type</th>
+                                    <th class="px-5 py-3.5 font-medium">Person &amp; Remarks</th>
+                                    <th class="px-5 py-3.5 font-medium">Date</th>
+                                    <th class="px-5 py-3.5 font-medium">Account Sync</th>
+                                    <th class="px-5 py-3.5 font-medium">Status</th>
+                                    <th class="px-5 py-3.5 font-medium text-right">Amount</th>
+                                    <th class="px-5 py-3.5 font-medium text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bl-table-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 5. EMI & BILLS VIEW ==================== -->
+            <section id="view-emi-bills" class="view-section hidden fade-in space-y-8">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight">EMI &amp; Bill Reminders</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Paying an EMI auto-deducts from your chosen account, logs an Expense, and advances the due date by 1 month.</p>
+                </div>
+
+                <!-- EMI Sub-Section -->
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="calendar-clock" class="w-5 h-5 text-amber-500"></i> EMI Reminders</h3>
+                        <button type="button" onclick="openModal('modal-emi')" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Add EMI
+                        </button>
+                    </div>
+                    <div id="emis-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+
+                <!-- Bills Sub-Section -->
+                <div class="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-bold flex items-center gap-2"><i data-lucide="receipt" class="w-5 h-5 text-purple-500"></i> Utility Bill Reminders</h3>
+                        <button type="button" onclick="openModal('modal-bill')" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Add Bill
+                        </button>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50">
+                                    <tr>
+                                        <th class="px-5 py-3.5 font-medium">Bill Name</th>
+                                        <th class="px-5 py-3.5 font-medium">Frequency</th>
+                                        <th class="px-5 py-3.5 font-medium">Due Date</th>
+                                        <th class="px-5 py-3.5 font-medium">Status</th>
+                                        <th class="px-5 py-3.5 font-medium text-right">Amount</th>
+                                        <th class="px-5 py-3.5 font-medium text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bills-table-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 6. SHEET SYNC & SETTINGS VIEW ==================== -->
+            <section id="view-settings" class="view-section hidden fade-in space-y-6 max-w-3xl">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Google Sheets Sync &amp; Backup</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Connect your Google Sheet via Apps Script for cloud backup, or export/import JSON locally.</p>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 flex items-center justify-center"><i data-lucide="sheet" class="w-5 h-5"></i></div>
+                        <div>
+                            <h3 class="font-semibold">Google Sheets Backend</h3>
+                            <p id="sync-status-label" class="text-xs text-slate-500 dark:text-slate-400">Using local storage (add Apps Script URL for live cloud sync).</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="setting-sheet-id" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Google Sheet ID</label>
+                        <input type="text" id="setting-sheet-id" value="17nPOgyDgGhLE7WbaeNLvbfEQsVL50BvnI_Oy3ZQPX2A"
+                            class="w-full px-3.5 py-2.5 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+
+                    <div>
+                        <label for="setting-script-url" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Google Apps Script Web App URL</label>
+                        <input type="url" id="setting-script-url" placeholder="https://script.google.com/macros/s/XXXX/exec"
+                            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <button type="button" onclick="saveSettings()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Save Settings</button>
+                        <button type="button" onclick="pushToGoogleSheets()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center gap-2">
+                            <i data-lucide="cloud-upload" class="w-4 h-4"></i> Sync to Sheet Now
+                        </button>
+                    </div>
+
+                    <details class="pt-3 border-t border-slate-200 dark:border-slate-800">
+                        <summary class="text-xs font-semibold text-brand-600 dark:text-brand-400 cursor-pointer hover:underline">
+                            Show copyable Google Apps Script code for live Sheet sync
+                        </summary>
+                        <div class="mt-3 relative">
+                            <button type="button" onclick="copyAppsScript()" class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-medium">Copy</button>
+                            <pre id="apps-script-code" class="p-4 rounded-xl bg-slate-900 text-slate-100 text-[11px] overflow-x-auto leading-relaxed">function doPost(e) {
+  var body = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.openById(body.sheetId);
+  var sheet = ss.getSheetByName('FinFlow_Backup') || ss.insertSheet('FinFlow_Backup');
+  sheet.clear();
+  sheet.appendRow(['Contact', 'SyncedAt', 'PayloadJSON']);
+  sheet.appendRow([body.contact, body.syncedAt, JSON.stringify(body.data)]);
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'ok' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                        </div>
+                    </details>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <h3 class="font-semibold">Local Data Backup</h3>
+                    <div class="flex flex-wrap gap-3">
+                        <button type="button" onclick="exportData()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition flex items-center gap-2">
+                            <i data-lucide="download" class="w-4 h-4"></i> Export JSON Backup
+                        </button>
+                        <label class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold transition flex items-center gap-2 cursor-pointer">
+                            <i data-lucide="upload" class="w-4 h-4"></i> Import JSON Backup
+                            <input type="file" accept=".json" onchange="importData(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Custom Confirm Modal (No browser confirm()) -->
+    <div id="modal-confirm" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 fade-in">
+            <h3 id="confirm-title" class="font-bold text-base">Are you sure?</h3>
+            <p id="confirm-message" class="text-sm text-slate-500 dark:text-slate-400">This action cannot be undone.</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-confirm')" class="px-4 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Edit Account Balance -->
+    <div id="modal-edit-account" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-semibold text-base">Edit Account Balance</h3>
+                <button type="button" onclick="closeModal('modal-edit-account')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleConfirmEditAccount(event)" class="p-5 space-y-4">
+                <input type="hidden" id="edit-acc-id">
+                <div>
+                    <p id="edit-acc-name" class="font-semibold text-sm mb-3"></p>
+                    <label for="edit-acc-balance" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Updated Balance (₹)</label>
+                    <input type="number" step="0.01" id="edit-acc-balance" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('modal-edit-account')" class="px-4 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Save Balance</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add EMI -->
+    <div id="modal-emi" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-semibold text-base">Add EMI Reminder</h3>
+                <button type="button" onclick="closeModal('modal-emi')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleAddEMI(event)" class="p-5 space-y-4">
+                <div>
+                    <label for="emi-vendor" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Vendor / Loan Name</label>
+                    <input type="text" id="emi-vendor" required placeholder="e.g. Bajaj Finserv, HDFC Loan" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="emi-amount" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Monthly Amount (₹)</label>
+                        <input type="number" step="0.01" min="1" id="emi-amount" required placeholder="0.00" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                    </div>
+                    <div>
+                        <label for="emi-due" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Next Due Date</label>
+                        <input type="date" id="emi-due" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="emi-total" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Total EMIs</label>
+                        <input type="number" id="emi-total" required min="1" value="12" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                    </div>
+                    <div>
+                        <label for="emi-remaining" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Remaining EMIs</label>
+                        <input type="number" id="emi-remaining" required min="1" value="6" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                    </div>
+                </div>
+                <div>
+                    <label for="emi-account" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Linked Account</label>
+                    <select id="emi-account" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60"></select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-emi')" class="px-4 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Save EMI</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Pay EMI -->
+    <div id="modal-pay-emi" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-semibold text-base">Confirm EMI Payment</h3>
+                <button type="button" onclick="closeModal('modal-pay-emi')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleConfirmPayEMI(event)" class="p-5 space-y-4">
+                <input type="hidden" id="pay-emi-id">
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                    <p id="pay-emi-vendor" class="font-semibold text-sm">Vendor</p>
+                    <p id="pay-emi-amount-display" class="text-xl font-bold text-brand-600 dark:text-brand-400 mt-0.5">₹0.00</p>
+                </div>
+                <div>
+                    <label for="pay-emi-account" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Deduct From Account</label>
+                    <select id="pay-emi-account" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60"></select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-pay-emi')" class="px-4 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">Pay &amp; Deduct</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add Bill -->
+    <div id="modal-bill" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-semibold text-base">Add Bill Reminder</h3>
+                <button type="button" onclick="closeModal('modal-bill')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleAddBill(event)" class="p-5 space-y-4">
+                <div>
+                    <label for="bill-name" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Bill Name</label>
+                    <input type="text" id="bill-name" required placeholder="e.g. Mobile Bill, Gas, Wi-Fi" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="bill-amount" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Amount (₹)</label>
+                        <input type="number" step="0.01" min="0" id="bill-amount" required placeholder="0.00" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                    </div>
+                    <div>
+                        <label for="bill-due" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Due Date</label>
+                        <input type="date" id="bill-due" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                    </div>
+                </div>
+                <div>
+                    <label for="bill-frequency" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Frequency</label>
+                    <select id="bill-frequency" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                        <option value="Monthly">Monthly</option>
+                        <option value="Bi-Monthly">Bi-Monthly</option>
+                        <option value="Quarterly">Quarterly</option>
+                        <option value="Yearly">Yearly</option>
+                        <option value="One-Time">One-Time</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-bill')" class="px-4 py-2 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white">Save Bill</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        'use strict';
+
+        const KEYS = {
+            USERS: 'finflow_users_v2',
+            SESSION: 'finflow_session_v2',
+            DATA_PREFIX: 'finflow_data_',
+            SETTINGS: 'finflow_settings_v2',
+            THEME: 'finflow_theme_v2'
+        };
+
+        const DEMO_CONTACT = '9876543210';
+
+        // Escape user-provided strings before injecting into HTML (XSS protection)
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Safe Lucide icon refresh helper
+        function refreshIcons() {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
+
+        function getTodayISO() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function addOneMonth(dateStr) {
+            const d = new Date(dateStr + 'T00:00:00');
+            if (isNaN(d.getTime())) return getTodayISO();
+            d.setMonth(d.getMonth() + 1);
+            return d.toISOString().split('T')[0];
+        }
+
+        function formatINR(num) {
+            const val = Number(num) || 0;
+            return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function getEmptyData() {
+            return { accounts: [], transactions: [], borrowedLent: [], emis: [], bills: [] };
+        }
+
+        function getDemoData() {
+            const today = getTodayISO();
+            return {
+                accounts: [
+                    { id: 'acc_cash', name: 'Cash', type: 'Cash', balance: 4500 },
+                    { id: 'acc_icici', name: 'ICICI Bank', type: 'Bank', balance: 38500 },
+                    { id: 'acc_idfc', name: 'IDFC First Bank', type: 'Bank', balance: 19200 },
+                    { id: 'acc_hdfc_cc', name: 'HDFC Credit Card', type: 'Credit Card', balance: 50000 }
+                ],
+                transactions: [
+                    { id: 'tx_1', type: 'receive', desc: 'Monthly Salary', accountId: 'acc_icici', amount: 45000, date: today, remarks: 'Salary credited' },
+                    { id: 'tx_2', type: 'expense', desc: 'Groceries', accountId: 'acc_cash', amount: 1250, date: today, remarks: 'Weekly market' },
+                    { id: 'tx_3', type: 'expense', desc: 'Petrol Refill', accountId: 'acc_idfc', amount: 1500, date: today, remarks: 'UPI payment' }
+                ],
+                borrowedLent: [
+                    { id: 'bl_1', type: 'lent', person: 'Rahul Sharma', amount: 5000, date: '2026-11-10', accountId: '', synced: false, status: 'pending', remarks: 'Old record (unsynced)' },
+                    { id: 'bl_2', type: 'borrowed', person: 'Amit Verma', amount: 2000, date: today, accountId: 'acc_icici', synced: true, status: 'pending', remarks: 'Short term help' }
+                ],
+                emis: [
+                    { id: 'emi_1', vendor: 'Bajaj Finserv (Phone)', amount: 3499, total: 12, remaining: 5, dueDate: '2027-01-05', accountId: 'acc_icici' },
+                    { id: 'emi_2', vendor: 'HDFC Loan (Laptop)', amount: 4850, total: 9, remaining: 3, dueDate: '2027-01-12', accountId: 'acc_idfc' }
+                ],
+                bills: [
+                    { id: 'bill_1', name: 'Jio Mobile Bill', frequency: 'Monthly', amount: 499, dueDate: '2027-01-03', status: 'pending' },
+                    { id: 'bill_2', name: 'Indane Gas Cylinder', frequency: 'Bi-Monthly', amount: 903, dueDate: '2027-01-15', status: 'pending' },
+                    { id: 'bill_3', name: 'Electricity Bill', frequency: 'Monthly', amount: 1850, dueDate: '2027-01-20', status: 'pending' }
+                ]
+            };
+        }
+
+        let currentUser = null;
+        let appData = getEmptyData();
+        let currentBLFilter = 'all';
+        let pendingConfirmFn = null;
+
+        function getUserDataKey(contact) {
+            return KEYS.DATA_PREFIX + contact;
+        }
+
+        function loadUserData(contact) {
+            const raw = localStorage.getItem(getUserDataKey(contact));
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    appData = {
+                        accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
+                        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+                        borrowedLent: Array.isArray(parsed.borrowedLent) ? parsed.borrowedLent : [],
+                        emis: Array.isArray(parsed.emis) ? parsed.emis : [],
+                        bills: Array.isArray(parsed.bills) ? parsed.bills : []
+                    };
+                } catch (e) {
+                    appData = contact === DEMO_CONTACT ? getDemoData() : getEmptyData();
+                }
+            } else {
+                appData = contact === DEMO_CONTACT ? getDemoData() : getEmptyData();
+                saveData();
+            }
+        }
+
+        function saveData() {
+            if (!currentUser) return;
+            localStorage.setItem(getUserDataKey(currentUser.contact), JSON.stringify(appData));
+        }
+
+        // ==================== TOAST & CONFIRM ====================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium fade-in ${styles[type] || styles.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s';
+                setTimeout(() => el.remove(), 260);
+            }, 3000);
+        }
+
+        function openConfirm(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            pendingConfirmFn = onConfirm;
+            openModal('modal-confirm');
+        }
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            if (typeof pendingConfirmFn === 'function') pendingConfirmFn();
+            pendingConfirmFn = null;
+            closeModal('modal-confirm');
+        });
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+            refreshIcons();
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // ==================== THEME ====================
+        function initTheme() {
+            const saved = localStorage.getItem(KEYS.THEME);
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem(KEYS.THEME, isDark ? 'dark' : 'light');
+            refreshIcons();
+        }
+
+        // ==================== AUTHENTICATION ====================
+        function showAuthError(msg) {
+            const el = document.getElementById('auth-error');
+            if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function switchAuthTab(tab) {
+            showAuthError('');
+            const isLogin = tab === 'login';
+            document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+            document.getElementById('register-form').classList.toggle('hidden', isLogin);
+            document.getElementById('tab-login-btn').className = isLogin
+                ? 'flex-1 pb-3 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 transition-colors'
+                : 'flex-1 pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors';
+            document.getElementById('tab-register-btn').className = !isLogin
+                ? 'flex-1 pb-3 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 transition-colors'
+                : 'flex-1 pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors';
+        }
+
+        function isValidContact(num) {
+            return /^\d{10}$/.test(num);
+        }
+
+        function handleRegister(e) {
+            e.preventDefault();
+            showAuthError('');
+            const name = document.getElementById('reg-name').value.trim();
+            const contact = document.getElementById('reg-contact').value.trim();
+            const password = document.getElementById('reg-password').value;
+
+            if (!name) return showAuthError('Please enter your full name.');
+            if (!isValidContact(contact)) return showAuthError('Contact number must be exactly 10 digits.');
+            if (password.length < 4) return showAuthError('Password must be at least 4 characters.');
+
+            const users = JSON.parse(localStorage.getItem(KEYS.USERS) || '[]');
+            if (users.some(u => u.contact === contact)) {
+                return showAuthError('This contact number is already registered. Please log in.');
+            }
+            users.push({ name, contact, password });
+            localStorage.setItem(KEYS.USERS, JSON.stringify(users));
+            // Give new users a clean starting Cash account so dropdowns work immediately
+            localStorage.setItem(getUserDataKey(contact), JSON.stringify({
+                accounts: [{ id: 'acc_cash', name: 'Cash', type: 'Cash', balance: 0 }],
+                transactions: [], borrowedLent: [], emis: [], bills: []
+            }));
+            localStorage.setItem(KEYS.SESSION, JSON.stringify({ name, contact }));
+            showToast('Account created! Welcome to FinFlow.');
+            bootApp();
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            showAuthError('');
+            const contact = document.getElementById('login-contact').value.trim();
+            const password = document.getElementById('login-password').value;
+
+            if (!isValidContact(contact)) return showAuthError('Please enter a valid 10-digit contact number.');
+            const users = JSON.parse(localStorage.getItem(KEYS.USERS) || '[]');
+            const found = users.find(u => u.contact === contact && u.password === password);
+            if (!found) return showAuthError('Invalid contact number or password. Try again or create an account.');
+
+            localStorage.setItem(KEYS.SESSION, JSON.stringify({ name: found.name, contact: found.contact }));
+            showToast(`Welcome back, ${found.name}!`);
+            bootApp();
+        }
+
+        function quickDemoLogin() {
+            showAuthError('');
+            const demoUser = { name: 'Demo User', contact: DEMO_CONTACT };
+            if (!localStorage.getItem(getUserDataKey(DEMO_CONTACT))) {
+                localStorage.setItem(getUserDataKey(DEMO_CONTACT), JSON.stringify(getDemoData()));
+            }
+            localStorage.setItem(KEYS.SESSION, JSON.stringify(demoUser));
+            showToast('Signed in with Demo account');
+            bootApp();
+        }
+
+        function logout() {
+            localStorage.removeItem(KEYS.SESSION);
+            currentUser = null;
+            document.getElementById('app-shell').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+            showAuthError('');
+            showToast('Logged out successfully', 'info');
+            refreshIcons();
+        }
+
+        function bootApp() {
+            const session = JSON.parse(localStorage.getItem(KEYS.SESSION) || 'null');
+            if (!session || !session.contact) {
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('app-shell').classList.add('hidden');
+                refreshIcons();
+                return;
+            }
+            currentUser = session;
+            loadUserData(session.contact);
+            loadSettingsUI();
+
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            document.getElementById('user-name-display').textContent = session.name;
+            document.getElementById('user-avatar').textContent = session.name.charAt(0).toUpperCase();
+
+            const today = getTodayISO();
+            document.getElementById('tx-date').value = today;
+            document.getElementById('bl-date').value = today;
+            document.getElementById('emi-due').value = addOneMonth(today);
+            document.getElementById('bill-due').value = today;
+
+            navigate('overview');
+        }
+
+        // ==================== NAVIGATION ====================
+        function navigate(view) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`view-${view}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.tile-btn').forEach(btn => {
+                const active = btn.dataset.tile === view;
+                const icon = btn.querySelector('.tile-icon');
+                const dot = btn.querySelector('.tile-dot');
+                const sub = btn.querySelector('.tile-sub');
+
+                if (active) {
+                    btn.className = 'tile-btn text-left p-4 rounded-2xl border-2 border-brand-600 ring-2 ring-brand-500/30 bg-brand-600 text-white shadow-lg shadow-brand-500/20 transition-all duration-200 flex flex-col justify-between gap-3';
+                    icon.className = 'tile-icon w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center';
+                    dot.className = 'tile-dot w-2 h-2 rounded-full bg-white';
+                    sub.className = 'tile-sub text-[11px] mt-0.5 truncate text-indigo-100';
+                } else {
+                    btn.className = 'tile-btn text-left p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-400 dark:hover:border-brand-500 hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-3';
+                    icon.className = 'tile-icon w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center';
+                    dot.className = 'tile-dot w-2 h-2 rounded-full bg-transparent';
+                    sub.className = 'tile-sub text-[11px] mt-0.5 truncate text-slate-500 dark:text-slate-400';
+                }
+            });
+
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==================== DROPDOWNS & HELPERS ====================
+        function getAccountName(id) {
+            const acc = appData.accounts.find(a => a.id === id);
+            return acc ? acc.name : 'Unknown';
+        }
+
+        function populateAccountSelects() {
+            const opts = appData.accounts.length
+                ? appData.accounts.map(a => `<option value="${escapeHTML(a.id)}">${escapeHTML(a.name)} (${formatINR(a.balance)})</option>`).join('')
+                : `<option value="">No accounts — add one first</option>`;
+
+            document.getElementById('tx-account').innerHTML = opts;
+            document.getElementById('emi-account').innerHTML = opts;
+            document.getElementById('pay-emi-account').innerHTML = opts;
+            document.getElementById('tx-filter-account').innerHTML = `<option value="all">All Accounts</option>` + appData.accounts.map(a => `<option value="${escapeHTML(a.id)}">${escapeHTML(a.name)}</option>`).join('');
+            document.getElementById('bl-account').innerHTML = `<option value="">Leave unselected (no balance change)</option>` + opts;
+        }
+
+        // ==================== RENDER ALL ====================
+        function renderAll() {
+            populateAccountSelects();
+            updateTileSubtitles();
+            renderOverview();
+            renderAccounts();
+            renderTransactions();
+            renderBorrowedLent();
+            renderEMIs();
+            renderBills();
+            refreshIcons();
+        }
+
+        function updateTileSubtitles() {
+            const totalBal = appData.accounts.reduce((s, a) => s + Number(a.balance), 0);
+            const expCount = appData.transactions.filter(t => t.type === 'expense').length;
+            const recCount = appData.transactions.filter(t => t.type === 'receive').length;
+            const lent = appData.borrowedLent.filter(b => b.type === 'lent' && b.status === 'pending').reduce((s, b) => s + Number(b.amount), 0);
+            const borrowed = appData.borrowedLent.filter(b => b.type === 'borrowed' && b.status === 'pending').reduce((s, b) => s + Number(b.amount), 0);
+            const netBL = lent - borrowed;
+            const activeEMIs = appData.emis.filter(e => e.remaining > 0).length;
+            const pendingBills = appData.bills.filter(b => b.status === 'pending').length;
+
+            document.getElementById('tile-sub-overview').textContent = formatINR(totalBal);
+            document.getElementById('tile-sub-accounts').textContent = `${appData.accounts.length} • ${formatINR(totalBal)}`;
+            document.getElementById('tile-sub-transactions').textContent = `${expCount} Exp / ${recCount} Rec`;
+            document.getElementById('tile-sub-bl').textContent = `${netBL >= 0 ? '+' : ''}${formatINR(netBL)}`;
+            document.getElementById('tile-sub-emibills').textContent = `${activeEMIs} EMI • ${pendingBills} Bills`;
+
+            const settings = JSON.parse(localStorage.getItem(KEYS.SETTINGS) || '{}');
+            document.getElementById('tile-sub-sync').textContent = settings.scriptUrl ? 'Cloud Linked' : 'Local Only';
+        }
+
+        function renderOverview() {
+            const totalBalance = appData.accounts.reduce((s, a) => s + Number(a.balance), 0);
+            const receives = appData.transactions.filter(t => t.type === 'receive');
+            const expenses = appData.transactions.filter(t => t.type === 'expense');
+            const totalReceived = receives.reduce((s, t) => s + Number(t.amount), 0);
+            const totalExpense = expenses.reduce((s, t) => s + Number(t.amount), 0);
+            const lent = appData.borrowedLent.filter(b => b.type === 'lent' && b.status === 'pending').reduce((s, b) => s + Number(b.amount), 0);
+            const borrowed = appData.borrowedLent.filter(b => b.type === 'borrowed' && b.status === 'pending').reduce((s, b) => s + Number(b.amount), 0);
+            const activeEMIs = appData.emis.filter(e => e.remaining > 0);
+            const pendingBills = appData.bills.filter(b => b.status === 'pending');
+
+            document.getElementById('kpi-total-balance').textContent = formatINR(totalBalance);
+            document.getElementById('kpi-account-count').textContent = appData.accounts.length;
+            document.getElementById('kpi-total-received').textContent = formatINR(totalReceived);
+            document.getElementById('kpi-receive-count').textContent = receives.length;
+            document.getElementById('kpi-total-expense').textContent = formatINR(totalExpense);
+            document.getElementById('kpi-expense-count').textContent = expenses.length;
+
+            const netBL = lent - borrowed;
+            const netEl = document.getElementById('kpi-net-bl');
+            netEl.textContent = (netBL >= 0 ? '+' : '') + formatINR(netBL);
+            netEl.className = `text-2xl font-bold tracking-tight ${netBL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+
+            document.getElementById('kpi-pending-emis').textContent = formatINR(activeEMIs.reduce((s, e) => s + Number(e.amount), 0));
+            document.getElementById('kpi-emi-count').textContent = activeEMIs.length;
+            document.getElementById('kpi-upcoming-bills').textContent = formatINR(pendingBills.reduce((s, b) => s + Number(b.amount), 0));
+            document.getElementById('kpi-bill-count').textContent = pendingBills.length;
+
+            const recent = [...appData.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+            document.getElementById('dash-recent-tx').innerHTML = recent.length ? recent.map(t => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td class="px-5 py-3.5 font-medium">${escapeHTML(t.desc)}</td>
+                    <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400">${escapeHTML(getAccountName(t.accountId))}</td>
+                    <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400">${escapeHTML(t.date)}</td>
+                    <td class="px-5 py-3.5 text-right font-semibold ${t.type === 'receive' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                        ${t.type === 'receive' ? '+' : '-'}${formatINR(t.amount)}
+                    </td>
+                </tr>
+            `).join('') : `<tr><td colspan="4" class="px-5 py-6 text-center text-slate-400">No transactions yet. Add one in Expense &amp; Receive!</td></tr>`;
+        }
+
+        function renderAccounts() {
+            const iconMap = { 'Cash': 'banknote', 'Bank': 'landmark', 'UPI': 'smartphone', 'Credit Card': 'credit-card' };
+            document.getElementById('accounts-grid').innerHTML = appData.accounts.length ? appData.accounts.map(a => `
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="${iconMap[a.type] || 'wallet'}" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-base leading-tight">${escapeHTML(a.name)}</h3>
+                                <span class="inline-block mt-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHTML(a.type)}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="openEditAccountModal('${escapeHTML(a.id)}')" title="Edit balance" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="confirmDeleteAccount('${escapeHTML(a.id)}')" title="Delete account" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Current Balance</p>
+                        <p class="text-2xl font-bold tracking-tight mt-0.5">${formatINR(a.balance)}</p>
+                    </div>
+                </div>
+            `).join('') : `<p class="text-sm text-slate-400 col-span-full">No accounts yet. Add your first wallet above!</p>`;
+        }
+
+        function setTxFormType(type) {
+            document.getElementById('tx-type').value = type;
+            const isExp = type === 'expense';
+            document.getElementById('tx-mode-expense').className = isExp
+                ? 'px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white transition'
+                : 'px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
+            document.getElementById('tx-mode-receive').className = !isExp
+                ? 'px-4 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white transition'
+                : 'px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
+            document.getElementById('tx-desc-label').textContent = isExp ? 'Title / Where Spent' : 'From Whom';
+            const btn = document.getElementById('tx-submit-btn');
+            btn.textContent = isExp ? 'Save Expense' : 'Save Receive';
+            btn.className = isExp
+                ? 'w-full py-2 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition'
+                : 'w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition';
+        }
+
+        function renderTransactions() {
+            const search = document.getElementById('tx-search').value.trim().toLowerCase();
+            const typeFilter = document.getElementById('tx-filter-type').value;
+            const accFilter = document.getElementById('tx-filter-account').value;
+
+            const filtered = [...appData.transactions]
+                .filter(t => typeFilter === 'all' || t.type === typeFilter)
+                .filter(t => accFilter === 'all' || t.accountId === accFilter)
+                .filter(t => (t.desc || '').toLowerCase().includes(search) || (t.remarks || '').toLowerCase().includes(search))
+                .sort((a, b) => b.date.localeCompare(a.date));
+
+            document.getElementById('tx-table-body').innerHTML = filtered.length ? filtered.map(t => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td class="px-5 py-3.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${t.type === 'receive' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'}">
+                            ${t.type === 'receive' ? 'Receive' : 'Expense'}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3.5 font-medium">${escapeHTML(t.desc)}</td>
+                    <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400">${escapeHTML(getAccountName(t.accountId))}</td>
+                    <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400 max-w-xs truncate">${escapeHTML(t.remarks || '—')}</td>
+                    <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">${escapeHTML(t.date)}</td>
+                    <td class="px-5 py-3.5 text-right font-semibold whitespace-nowrap ${t.type === 'receive' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                        ${t.type === 'receive' ? '+' : '-'}${formatINR(t.amount)}
+                    </td>
+                    <td class="px-5 py-3.5 text-right">
+                        <button type="button" onclick="confirmDeleteTransaction('${escapeHTML(t.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition" title="Delete & revert balance">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('') : `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No matching transactions.</td></tr>`;
+        }
+
+        function setBLFormType(type) {
+            document.getElementById('bl-type').value = type;
+            const isLent = type === 'lent';
+            document.getElementById('bl-mode-lent').className = isLent
+                ? 'px-4 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white transition'
+                : 'px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
+            document.getElementById('bl-mode-borrowed').className = !isLent
+                ? 'px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white transition'
+                : 'px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
+            const btn = document.getElementById('bl-submit-btn');
+            btn.textContent = isLent ? 'Save Lent Entry' : 'Save Borrowed Entry';
+            btn.className = isLent
+                ? 'w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition'
+                : 'w-full py-2 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition';
+        }
+
+        function setBLFilter(filter) {
+            currentBLFilter = filter;
+            ['all', 'lent', 'borrowed'].forEach(f => {
+                document.getElementById(`bl-filter-${f}`).className = f === filter
+                    ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand-600 text-white'
+                    : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+            });
+            renderBorrowedLent();
+        }
+
+        function renderBorrowedLent() {
+            const lentTotal = appData.borrowedLent.filter(b => b.type === 'lent' && b.status === 'pending').reduce((s, b) => s + Number(b.amount), 0);
+            const borrowedTotal = appData.borrowedLent.filter(b => b.type === 'borrowed' && b.status === 'pending').reduce((s, b) => s + Number(b.amount), 0);
+            document.getElementById('bl-total-lent').textContent = formatINR(lentTotal);
+            document.getElementById('bl-total-borrowed').textContent = formatINR(borrowedTotal);
+
+            const filtered = appData.borrowedLent.filter(b => currentBLFilter === 'all' || b.type === currentBLFilter);
+            document.getElementById('bl-table-body').innerHTML = filtered.length ? filtered.map(b => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td class="px-5 py-3.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${b.type === 'lent' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'}">
+                            ${b.type === 'lent' ? 'Lent' : 'Borrowed'}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3.5 font-medium">${escapeHTML(b.person)}<div class="text-xs text-slate-400 font-normal">${escapeHTML(b.remarks || '')}</div></td>
+                    <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400 text-xs whitespace-nowrap">${escapeHTML(b.date)}</td>
+                    <td class="px-5 py-3.5 text-xs">
+                        ${b.synced ? `<span class="text-emerald-600 dark:text-emerald-400 font-medium">${escapeHTML(getAccountName(b.accountId))} (Synced)</span>` : `<span class="text-slate-400">Not Synced</span>`}
+                    </td>
+                    <td class="px-5 py-3.5">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-medium ${b.status === 'settled' ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'}">
+                            ${b.status === 'settled' ? 'Settled' : 'Pending'}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3.5 text-right font-semibold whitespace-nowrap">${formatINR(b.amount)}</td>
+                    <td class="px-5 py-3.5 text-right">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <button type="button" onclick="toggleBLStatus('${escapeHTML(b.id)}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg ${b.status === 'pending' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">
+                                ${b.status === 'pending' ? 'Mark Settled' : 'Reopen'}
+                            </button>
+                            <button type="button" onclick="confirmDeleteBL('${escapeHTML(b.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('') : `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No borrowed or lent records yet.</td></tr>`;
+        }
+
+        function renderEMIs() {
+            document.getElementById('emis-grid').innerHTML = appData.emis.length ? appData.emis.map(e => {
+                const paid = Math.max(0, e.total - e.remaining);
+                const pct = e.total > 0 ? Math.min(100, Math.round((paid / e.total) * 100)) : 100;
+                const done = e.remaining <= 0;
+                return `
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h4 class="font-semibold text-base">${escapeHTML(e.vendor)}</h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${done ? 'All installments paid' : `Next Due: ${escapeHTML(e.dueDate)}`}</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Default Account: ${escapeHTML(getAccountName(e.accountId))}</p>
+                        </div>
+                        <span class="text-lg font-bold whitespace-nowrap">${formatINR(e.amount)}<span class="text-xs font-normal text-slate-400">/mo</span></span>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-500 dark:text-slate-400">${paid} of ${e.total} paid</span>
+                            <span class="font-semibold">${e.remaining} remaining</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div class="h-full ${done ? 'bg-emerald-500' : 'bg-brand-600'} rounded-full transition-all" style="width:${pct}%"></div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-1">
+                        <button type="button" onclick="confirmDeleteEMI('${escapeHTML(e.id)}')" class="text-xs font-medium text-rose-500 hover:underline">Delete</button>
+                        ${done
+                            ? `<span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 text-xs font-semibold">Completed</span>`
+                            : `<button type="button" onclick="openPayEMIModal('${escapeHTML(e.id)}')" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">Pay EMI</button>`
+                        }
+                    </div>
+                </div>`;
+            }).join('') : `<p class="text-slate-400 text-sm col-span-full">No EMI reminders added yet.</p>`;
+        }
+
+        function renderBills() {
+            document.getElementById('bills-table-body').innerHTML = appData.bills.length ? appData.bills.map(b => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td class="px-5 py-3.5 font-medium">${escapeHTML(b.name)}</td>
+                    <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400">${escapeHTML(b.frequency || 'Monthly')}</td>
+                    <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">${escapeHTML(b.dueDate)}</td>
+                    <td class="px-5 py-3.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${b.status === 'paid' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'}">
+                            ${b.status === 'paid' ? 'Paid' : 'Pending'}
+                        </span>
+                    </td>
+                    <td class="px-5 py-3.5 text-right font-semibold whitespace-nowrap">${formatINR(b.amount)}</td>
+                    <td class="px-5 py-3.5 text-right">
+                        <div class="flex items-center justify-end gap-2">
+                            <button type="button" onclick="toggleBillStatus('${escapeHTML(b.id)}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg ${b.status === 'paid' ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'}">
+                                ${b.status === 'paid' ? 'Mark Pending' : 'Mark Paid'}
+                            </button>
+                            <button type="button" onclick="confirmDeleteBill('${escapeHTML(b.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('') : `<tr><td colspan="6" class="px-5 py-8 text-center text-slate-400">No bill reminders added yet.</td></tr>`;
+        }
+
+        // ==================== CRUD HANDLERS ====================
+        function handleAddAccount(e) {
+            e.preventDefault();
+            const name = document.getElementById('acc-name').value.trim();
+            const type = document.getElementById('acc-type').value;
+            const balance = parseFloat(document.getElementById('acc-balance').value);
+            if (!name || isNaN(balance)) return showToast('Enter a valid account name and balance.', 'error');
+
+            appData.accounts.push({ id: 'acc_' + Date.now(), name, type, balance });
+            saveData(); e.target.reset(); renderAll();
+            showToast(`Added account: ${name}`);
+        }
+
+        function openEditAccountModal(id) {
+            const acc = appData.accounts.find(a => a.id === id);
+            if (!acc) return;
+            document.getElementById('edit-acc-id').value = acc.id;
+            document.getElementById('edit-acc-name').textContent = `${acc.name} (${acc.type})`;
+            document.getElementById('edit-acc-balance').value = acc.balance;
+            openModal('modal-edit-account');
+        }
+
+        function handleConfirmEditAccount(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-acc-id').value;
+            const newBal = parseFloat(document.getElementById('edit-acc-balance').value);
+            const acc = appData.accounts.find(a => a.id === id);
+            if (!acc || isNaN(newBal)) return;
+            acc.balance = newBal;
+            saveData(); closeModal('modal-edit-account'); renderAll();
+            showToast('Account balance updated.');
+        }
+
+        function confirmDeleteAccount(id) {
+            const acc = appData.accounts.find(a => a.id === id);
+            if (!acc) return;
+            openConfirm('Delete Account?', `Remove "${acc.name}" from your accounts list?`, () => {
+                appData.accounts = appData.accounts.filter(a => a.id !== id);
+                saveData(); renderAll();
+                showToast('Account deleted.', 'info');
+            });
+        }
+
+        function handleAddTransaction(e) {
+            e.preventDefault();
+            const type = document.getElementById('tx-type').value;
+            const desc = document.getElementById('tx-desc').value.trim();
+            const amount = parseFloat(document.getElementById('tx-amount').value);
+            const accountId = document.getElementById('tx-account').value;
+            const date = document.getElementById('tx-date').value;
+            const remarks = document.getElementById('tx-remarks').value.trim();
+
+            if (!accountId) return showToast('Please add an account first.', 'error');
+            if (isNaN(amount) || amount <= 0) return showToast('Amount must be greater than 0.', 'error');
+            const acc = appData.accounts.find(a => a.id === accountId);
+            if (!acc) return showToast('Selected account not found.', 'error');
+
+            if (type === 'expense') acc.balance -= amount;
+            else acc.balance += amount;
+
+            appData.transactions.push({ id: 'tx_' + Date.now(), type, desc, accountId, amount, date, remarks });
+            saveData(); e.target.reset();
+            document.getElementById('tx-date').value = getTodayISO();
+            setTxFormType(type);
+            renderAll();
+            showToast(`${type === 'expense' ? 'Expense' : 'Receive'} saved & balance updated!`);
+        }
+
+        function confirmDeleteTransaction(id) {
+            const tx = appData.transactions.find(t => t.id === id);
+            if (!tx) return;
+            openConfirm('Delete Transaction?', 'This will also revert the amount on the linked account.', () => {
+                const acc = appData.accounts.find(a => a.id === tx.accountId);
+                if (acc) {
+                    if (tx.type === 'expense') acc.balance += Number(tx.amount);
+                    else acc.balance -= Number(tx.amount);
+                }
+                appData.transactions = appData.transactions.filter(t => t.id !== id);
+                saveData(); renderAll();
+                showToast('Transaction deleted & balance reverted.', 'info');
+            });
+        }
+
+        function handleBLAccountChange() {
+            const hasAcc = Boolean(document.getElementById('bl-account').value);
+            document.getElementById('bl-sync').checked = hasAcc;
+        }
+
+        function handleAddBL(e) {
+            e.preventDefault();
+            const type = document.getElementById('bl-type').value;
+            const person = document.getElementById('bl-person').value.trim();
+            const amount = parseFloat(document.getElementById('bl-amount').value);
+            const date = document.getElementById('bl-date').value;
+            const accountId = document.getElementById('bl-account').value;
+            const syncChecked = document.getElementById('bl-sync').checked;
+            const remarks = document.getElementById('bl-remarks').value.trim();
+
+            if (isNaN(amount) || amount <= 0) return showToast('Amount must be greater than 0.', 'error');
+
+            // Crucial sync check: ONLY modify balance when BOTH checked AND account selected
+            const shouldSync = syncChecked && Boolean(accountId);
+            if (shouldSync) {
+                const acc = appData.accounts.find(a => a.id === accountId);
+                if (acc) {
+                    if (type === 'lent') acc.balance -= amount;
+                    else acc.balance += amount;
+                }
+            }
+
+            appData.borrowedLent.push({
+                id: 'bl_' + Date.now(),
+                type, person, amount, date,
+                accountId: shouldSync ? accountId : '',
+                synced: shouldSync,
+                status: 'pending',
+                remarks
+            });
+            saveData(); e.target.reset();
+            document.getElementById('bl-date').value = getTodayISO();
+            setBLFormType(type);
+            renderAll();
+            showToast(shouldSync ? 'Saved & synced with account balance!' : 'Saved in ledger (no balance change).');
+        }
+
+        function toggleBLStatus(id) {
+            const rec = appData.borrowedLent.find(b => b.id === id);
+            if (!rec) return;
+            rec.status = rec.status === 'pending' ? 'settled' : 'pending';
+            saveData(); renderAll();
+            showToast(`Marked as ${rec.status}.`);
+        }
+
+        function confirmDeleteBL(id) {
+            openConfirm('Delete Record?', 'Remove this borrowed/lent entry from your ledger?', () => {
+                appData.borrowedLent = appData.borrowedLent.filter(b => b.id !== id);
+                saveData(); renderAll();
+                showToast('Record deleted.', 'info');
+            });
+        }
+
+        function handleAddEMI(e) {
+            e.preventDefault();
+            const vendor = document.getElementById('emi-vendor').value.trim();
+            const amount = parseFloat(document.getElementById('emi-amount').value);
+            const dueDate = document.getElementById('emi-due').value;
+            const total = parseInt(document.getElementById('emi-total').value, 10);
+            const remaining = parseInt(document.getElementById('emi-remaining').value, 10);
+            const accountId = document.getElementById('emi-account').value;
+
+            if (!accountId) return showToast('Please add an account first.', 'error');
+            if (remaining > total) return showToast('Remaining EMIs cannot exceed Total EMIs.', 'error');
+
+            appData.emis.push({ id: 'emi_' + Date.now(), vendor, amount, total, remaining, dueDate, accountId });
+            saveData(); closeModal('modal-emi'); e.target.reset();
+            document.getElementById('emi-due').value = addOneMonth(getTodayISO());
+            renderAll();
+            showToast('EMI reminder added!');
+        }
+
+        function openPayEMIModal(id) {
+            const emi = appData.emis.find(e => e.id === id);
+            if (!emi) return;
+            document.getElementById('pay-emi-id').value = emi.id;
+            document.getElementById('pay-emi-vendor').textContent = emi.vendor;
+            document.getElementById('pay-emi-amount-display').textContent = formatINR(emi.amount);
+            document.getElementById('pay-emi-account').value = emi.accountId || (appData.accounts[0]?.id || '');
+            openModal('modal-pay-emi');
+        }
+
+        function handleConfirmPayEMI(e) {
+            e.preventDefault();
+            const id = document.getElementById('pay-emi-id').value;
+            const accountId = document.getElementById('pay-emi-account').value;
+            const emi = appData.emis.find(x => x.id === id);
+            const acc = appData.accounts.find(a => a.id === accountId);
+            if (!emi || !acc) return showToast('Account or EMI not found.', 'error');
+
+            acc.balance -= Number(emi.amount);
+            emi.remaining = Math.max(0, emi.remaining - 1);
+            if (emi.remaining > 0) {
+                emi.dueDate = addOneMonth(emi.dueDate);
+            }
+            appData.transactions.push({
+                id: 'tx_' + Date.now(),
+                type: 'expense',
+                desc: `EMI Paid: ${emi.vendor}`,
+                accountId,
+                amount: Number(emi.amount),
+                date: getTodayISO(),
+                remarks: emi.remaining > 0 ? `${emi.remaining} EMIs remaining` : 'Final EMI completed'
+            });
+            saveData(); closeModal('modal-pay-emi'); renderAll();
+            showToast(emi.remaining === 0 ? 'Final EMI paid & loan completed!' : 'EMI paid, expense logged & due date advanced!');
+        }
+
+        function confirmDeleteEMI(id) {
+            openConfirm('Delete EMI?', 'Remove this EMI reminder?', () => {
+                appData.emis = appData.emis.filter(e => e.id !== id);
+                saveData(); renderAll();
+                showToast('EMI deleted.', 'info');
+            });
+        }
+
+        function handleAddBill(e) {
+            e.preventDefault();
+            appData.bills.push({
+                id: 'bill_' + Date.now(),
+                name: document.getElementById('bill-name').value.trim(),
+                amount: parseFloat(document.getElementById('bill-amount').value) || 0,
+                dueDate: document.getElementById('bill-due').value,
+                frequency: document.getElementById('bill-frequency').value,
+                status: 'pending'
+            });
+            saveData(); closeModal('modal-bill'); e.target.reset();
+            document.getElementById('bill-due').value = getTodayISO();
+            renderAll();
+            showToast('Bill reminder added!');
+        }
+
+        function toggleBillStatus(id) {
+            const bill = appData.bills.find(b => b.id === id);
+            if (!bill) return;
+            bill.status = bill.status === 'paid' ? 'pending' : 'paid';
+            saveData(); renderAll();
+            showToast(`Bill marked as ${bill.status}.`);
+        }
+
+        function confirmDeleteBill(id) {
+            openConfirm('Delete Bill?', 'Remove this bill reminder?', () => {
+                appData.bills = appData.bills.filter(b => b.id !== id);
+                saveData(); renderAll();
+                showToast('Bill deleted.', 'info');
+            });
+        }
+
+        // ==================== SETTINGS & GOOGLE SHEETS SYNC ====================
+        function loadSettingsUI() {
+            const settings = JSON.parse(localStorage.getItem(KEYS.SETTINGS) || '{}');
+            if (settings.sheetId) document.getElementById('setting-sheet-id').value = settings.sheetId;
+            if (settings.scriptUrl) document.getElementById('setting-script-url').value = settings.scriptUrl;
+            document.getElementById('sync-status-label').textContent = settings.scriptUrl
+                ? 'Live Apps Script Web App URL configured.'
+                : 'Using local storage (add Apps Script URL for live cloud sync).';
+        }
+
+        function saveSettings() {
+            const settings = {
+                sheetId: document.getElementById('setting-sheet-id').value.trim(),
+                scriptUrl: document.getElementById('setting-script-url').value.trim()
+            };
+            localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
+            loadSettingsUI();
+            updateTileSubtitles();
+            showToast('Google Sheets settings saved!');
+        }
+
+        async function pushToGoogleSheets() {
+            const settings = JSON.parse(localStorage.getItem(KEYS.SETTINGS) || '{}');
+            if (!settings.scriptUrl) {
+                return showToast('Please add and save a Google Apps Script Web App URL first.', 'info');
+            }
+            try {
+                await fetch(settings.scriptUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        sheetId: settings.sheetId || '17nPOgyDgGhLE7WbaeNLvbfEQsVL50BvnI_Oy3ZQPX2A',
+                        contact: currentUser ? currentUser.contact : 'unknown',
+                        syncedAt: new Date().toISOString(),
+                        data: appData
+                    })
+                });
+                showToast('Data pushed to Google Sheets!');
+            } catch (err) {
+                showToast('Sync failed. Verify your Apps Script Web App URL.', 'error');
+            }
+        }
+
+        function copyAppsScript() {
+            const text = document.getElementById('apps-script-code').textContent;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Apps Script code copied!');
+            } catch (e) {
+                showToast('Unable to copy automatically.', 'error');
+            }
+            ta.remove();
+        }
+
+        function exportData() {
+            const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `finflow-backup-${currentUser ? currentUser.contact : 'data'}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON backup downloaded.');
+        }
+
+        function importData(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (Array.isArray(parsed.accounts) && Array.isArray(parsed.transactions)) {
+                        appData = {
+                            accounts: parsed.accounts,
+                            transactions: parsed.transactions,
+                            borrowedLent: Array.isArray(parsed.borrowedLent) ? parsed.borrowedLent : [],
+                            emis: Array.isArray(parsed.emis) ? parsed.emis : [],
+                            bills: Array.isArray(parsed.bills) ? parsed.bills : []
+                        };
+                        saveData(); renderAll();
+                        showToast('Backup imported successfully!');
+                    } else {
+                        showToast('Invalid JSON backup structure.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Failed to read JSON file.', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        // Boot app on DOM ready
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            bootApp();
+        });
+    </script>
+</body>
+</html>
